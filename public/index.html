@@ -185,6 +185,36 @@
       margin-bottom: 10px;
     }
 
+    .batch-users-box {
+      min-height: 44px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .user-chip {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text);
+      background: #090e14;
+      border: 1px solid #283344;
+      border-radius: 6px;
+      padding: 4px 8px;
+      word-break: break-all;
+    }
+
+    .user-chip.active {
+      color: #4ade80;
+      border-color: var(--neon-border);
+      background: var(--neon-dim);
+    }
+
     .placeholder {
       height: 196px;
       max-height: 196px;
@@ -314,6 +344,11 @@
     </section>
 
     <section class="panel" aria-label="Isolated Success Credentials">
+      <div class="box-label">Active Batch Users</div>
+      <div id="batchUsersBox" class="batch-users-box">
+        <span class="placeholder-empty">--</span>
+      </div>
+
       <div class="box-label">Isolated Success Credentials</div>
       <div id="credentialsPlaceholder" class="placeholder">
         <div class="placeholder-empty">--</div>
@@ -328,10 +363,12 @@
     const passLineValEl = document.getElementById('passLineVal');
     const batchValEl = document.getElementById('batchVal');
     const statusValEl = document.getElementById('statusVal');
+    const batchUsersBox = document.getElementById('batchUsersBox');
     const credentialsPlaceholder = document.getElementById('credentialsPlaceholder');
 
     let isRunning = false;
     let isStopping = false;
+    let lastBatchSignature = '';
     let lastRenderedSignature = '';
 
     function setButtonAsStop(stopping = false) {
@@ -344,6 +381,33 @@
       actionBtn.classList.remove('stop');
       actionBtn.disabled = false;
       actionBtn.textContent = 'Execute Check';
+    }
+
+    function renderBatchUsers(users, currentUser) {
+      const list = Array.isArray(users) ? users : [];
+      const signature = JSON.stringify({ list, currentUser: currentUser || '' });
+
+      if (signature === lastBatchSignature) {
+        return;
+      }
+      lastBatchSignature = signature;
+
+      batchUsersBox.innerHTML = '';
+
+      if (list.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'placeholder-empty';
+        empty.textContent = '--';
+        batchUsersBox.appendChild(empty);
+        return;
+      }
+
+      list.forEach((uname) => {
+        const chip = document.createElement('span');
+        chip.className = 'user-chip' + (uname === currentUser ? ' active' : '');
+        chip.textContent = uname;
+        batchUsersBox.appendChild(chip);
+      });
     }
 
     function renderCredentials(items) {
@@ -439,6 +503,8 @@
       passLineValEl.textContent = `${Number(data.currentPasswordLine) || 0} / ${Number(data.totalPasswords) || 0}`;
       batchValEl.textContent = `${Number(data.currentBatch) || 0} / ${Number(data.totalBatches) || 0}`;
       statusValEl.textContent = data.statusText || (isRunning ? 'Running' : 'Idle');
+
+      renderBatchUsers(data.currentBatchUsers || [], data.currentUser || '');
       renderCredentials(data.matchedList || []);
 
       if (isRunning) {
