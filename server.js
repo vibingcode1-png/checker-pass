@@ -336,6 +336,7 @@ async function runBackgroundJob(users, passwords) {
     jobState.running = false;
     jobState.stopRequested = false;
     jobState.currentUser = '';
+    jobState.currentPassword = '';
     jobState.currentBatchUsers = [];
     jobState.finishedAt = new Date().toISOString();
   }
