@@ -190,6 +190,7 @@ const jobState = {
   batchSize: USER_BATCH_SIZE,
   totalBatches: 0,
   currentBatch: 0,
+  currentBatchUsers: [],
   currentPasswordLine: 0,
   currentPassword: '',
   currentUser: '',
@@ -210,6 +211,9 @@ async function testSinglePasswordOnBatch(
   const activeCandidates = userBatch.filter(
     (item) => !matchedUsers.has(item.username)
   );
+
+  // Ipakita sa UI ang mga username na kasali sa batch na ito ngayon
+  jobState.currentBatchUsers = activeCandidates.map((item) => item.username);
 
   let batchSuccess = 0;
   let batchFailed = 0;
@@ -233,6 +237,11 @@ async function testSinglePasswordOnBatch(
           matchedUsers.add(username);
           await fetchRootHtml(loginResult.cookieString).catch(() => {});
           batchSuccess += 1;
+
+          // Agad i-update ang active batch users para matanggal ang nag-success na
+          jobState.currentBatchUsers = jobState.currentBatchUsers.filter(
+            (u) => u !== username
+          );
 
           const hit = {
             username,
@@ -273,6 +282,7 @@ async function runBackgroundJob(users, passwords) {
   jobState.batchSize = USER_BATCH_SIZE;
   jobState.totalBatches = userBatches.length;
   jobState.currentBatch = 0;
+  jobState.currentBatchUsers = [];
   jobState.currentPasswordLine = 0;
   jobState.currentPassword = '';
   jobState.currentUser = '';
@@ -326,6 +336,7 @@ async function runBackgroundJob(users, passwords) {
     jobState.running = false;
     jobState.stopRequested = false;
     jobState.currentUser = '';
+    jobState.currentBatchUsers = [];
     jobState.finishedAt = new Date().toISOString();
   }
 }
@@ -358,7 +369,6 @@ app.post('/api/start-login', async (req, res) => {
     });
   }
 
-  // Simulan nang hindi hinihintay matapos ang buong run (tuloy-tuloy sa server)
   runBackgroundJob(users, passwords);
 
   return res.json({
