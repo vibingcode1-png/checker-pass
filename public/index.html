@@ -16,11 +16,8 @@
       --neon-dim: rgba(34, 197, 94, 0.12);
       --neon-border: rgba(34, 197, 94, 0.38);
       --fail: #ef4444;
-      --fail-dim: rgba(239, 68, 68, 0.14);
-      --fail-border: rgba(239, 68, 68, 0.36);
-      --amber: #f59e0b;
-      --amber-dim: rgba(245, 158, 11, 0.12);
-      --amber-border: rgba(245, 158, 11, 0.35);
+      --fail-dim: rgba(239, 68, 68, 0.16);
+      --fail-border: rgba(239, 68, 68, 0.48);
     }
 
     * {
@@ -58,99 +55,6 @@
       border-radius: 12px;
       padding: 20px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-    }
-
-    .live-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .live-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.7rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .live-badge {
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      background: #090d13;
-    }
-
-    .live-badge.active {
-      color: #fbbf24;
-      border-color: var(--amber-border);
-      background: var(--amber-dim);
-    }
-
-    .live-badge.done {
-      color: #4ade80;
-      border-color: var(--neon-border);
-      background: var(--neon-dim);
-    }
-
-    .live-badge.err {
-      color: #f87171;
-      border-color: var(--fail-border);
-      background: var(--fail-dim);
-    }
-
-    .line-readout {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .line-main {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: #fbbf24;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .line-user {
-      font-size: 0.78rem;
-      color: var(--text);
-      max-width: 210px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .line-user span {
-      color: var(--muted);
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 6px;
-      background: #090d13;
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #22c55e, #fbbf24);
-      transition: width 0.12s ease;
     }
 
     .stats {
@@ -225,12 +129,24 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
     }
 
     .btn:hover:not(:disabled) {
       background: rgba(34, 197, 94, 0.24);
       border-color: var(--neon);
+    }
+
+    .btn.stop {
+      border-color: var(--fail-border);
+      background: var(--fail-dim);
+      color: #f87171;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.16);
+    }
+
+    .btn.stop:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.26);
+      border-color: var(--fail);
     }
 
     .btn:disabled {
@@ -355,20 +271,6 @@
 <body>
   <main class="wrap">
     <section class="panel">
-      <div class="live-box" aria-live="polite">
-        <div class="live-top">
-          <span>passwords.txt live line</span>
-          <span id="statusBadge" class="live-badge">Idle</span>
-        </div>
-        <div class="line-readout">
-          <div id="liveLineText" class="line-main">Line -- / --</div>
-          <div id="liveUserText" class="line-user"><span>User:</span> --</div>
-        </div>
-        <div class="progress-track">
-          <div id="progressFill" class="progress-fill"></div>
-        </div>
-      </div>
-
       <div class="stats">
         <div class="stat success">
           <div class="stat-title">Success</div>
@@ -379,7 +281,7 @@
           <div id="failedCount" class="stat-value">0</div>
         </div>
       </div>
-      <button id="runBtn" class="btn" type="button">Execute Check</button>
+      <button id="actionBtn" class="btn" type="button">Execute Check</button>
     </section>
 
     <section class="panel" aria-label="Isolated Success Credentials">
@@ -391,27 +293,41 @@
   </main>
 
   <script>
-    const runBtn = document.getElementById('runBtn');
-    const statusBadge = document.getElementById('statusBadge');
-    const liveLineText = document.getElementById('liveLineText');
-    const liveUserText = document.getElementById('liveUserText');
-    const progressFill = document.getElementById('progressFill');
+    const actionBtn = document.getElementById('actionBtn');
     const successCountEl = document.getElementById('successCount');
     const failedCountEl = document.getElementById('failedCount');
     const credentialsPlaceholder = document.getElementById('credentialsPlaceholder');
 
-    let matchedItems = [];
-    let attemptedCount = 0;
+    let isRunning = false;
+    let isStopping = false;
+    let lastRenderedSignature = '';
 
-    function setBadge(mode, text) {
-      statusBadge.className = 'live-badge' + (mode ? ` ${mode}` : '');
-      statusBadge.textContent = text;
+    function setButtonAsStop(stopping = false) {
+      actionBtn.classList.add('stop');
+      actionBtn.disabled = stopping;
+      actionBtn.textContent = stopping ? 'Stopping...' : 'Stop';
+    }
+
+    function setButtonAsExecute() {
+      actionBtn.classList.remove('stop');
+      actionBtn.disabled = false;
+      actionBtn.textContent = 'Execute Check';
     }
 
     function renderCredentials(items) {
+      const safeItems = Array.isArray(items) ? items : [];
+      const signature = JSON.stringify(
+        safeItems.map((i) => `${i.username}:${i.password}:${i.passwordLine ?? ''}`)
+      );
+
+      if (signature === lastRenderedSignature) {
+        return;
+      }
+      lastRenderedSignature = signature;
+
       credentialsPlaceholder.innerHTML = '';
 
-      if (!Array.isArray(items) || items.length === 0) {
+      if (safeItems.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'placeholder-empty';
         empty.textContent = '--';
@@ -419,16 +335,15 @@
         return;
       }
 
-      items.forEach((item, index) => {
+      safeItems.forEach((item, index) => {
         const card = document.createElement('div');
         card.className = 'isolated-card';
 
         const top = document.createElement('div');
         top.className = 'isolated-top';
 
-        const lineSuffix = item.passwordLine ? ` · Pass Line #${item.passwordLine}` : '';
         const tag = document.createElement('span');
-        tag.textContent = `Hit #${index + 1}${lineSuffix}`;
+        tag.textContent = `Hit #${index + 1}`;
 
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
@@ -481,70 +396,70 @@
       });
     }
 
-    runBtn.addEventListener('click', () => {
-      runBtn.disabled = true;
-      runBtn.textContent = 'Running...';
+    function applyState(data) {
+      isRunning = Boolean(data.running);
+      if (!isRunning) {
+        isStopping = false;
+      }
 
-      matchedItems = [];
-      attemptedCount = 0;
+      successCountEl.textContent = String(Number(data.totalSuccess ?? data.successCount) || 0);
+      failedCountEl.textContent = String(Number(data.totalFailed ?? data.failedCount) || 0);
+      renderCredentials(data.matchedList || []);
 
-      successCountEl.textContent = '0';
-      failedCountEl.textContent = '0';
-      liveLineText.textContent = 'Line -- / --';
-      liveUserText.innerHTML = '<span>User:</span> --';
-      progressFill.style.width = '0%';
-      setBadge('active', 'Streaming');
-      renderCredentials([]);
+      if (isRunning) {
+        setButtonAsStop(isStopping);
+      } else {
+        setButtonAsExecute();
+      }
+    }
 
-      const source = new EventSource('/api/stream-login');
+    async function syncStatus() {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        applyState(data);
+      } catch {}
+    }
 
-      source.addEventListener('attempt', (e) => {
-        const d = JSON.parse(e.data);
-        liveLineText.textContent = `Line #${d.passwordLine} / ${d.totalPasswords}`;
-        liveUserText.innerHTML = `<span>User (${d.userIndex}/${d.totalUsers}):</span> ${d.username}`;
+    actionBtn.addEventListener('click', async () => {
+      if (isRunning) {
+        if (isStopping) return;
+        isStopping = true;
+        setButtonAsStop(true);
 
-        attemptedCount += 1;
-        const pct = Math.min(100, Math.round((d.passwordLine / Math.max(1, d.totalPasswords)) * 100));
-        progressFill.style.width = `${pct}%`;
-
-        const currentSuccess = Number(successCountEl.textContent) || 0;
-        const derivedFailed = Math.max(0, attemptedCount - currentSuccess);
-        failedCountEl.textContent = String(derivedFailed);
-      });
-
-      source.addEventListener('hit', (e) => {
-        const d = JSON.parse(e.data);
-        matchedItems.push(d.hit);
-        successCountEl.textContent = String(d.totalSuccess);
-        renderCredentials(matchedItems);
-      });
-
-      source.addEventListener('done', (e) => {
-        const d = JSON.parse(e.data);
-        successCountEl.textContent = String(d.totalSuccess);
-        failedCountEl.textContent = String(d.totalFailed);
-        renderCredentials(d.matchedList || matchedItems);
-        progressFill.style.width = '100%';
-        setBadge('done', 'Completed');
-        source.close();
-        runBtn.disabled = false;
-        runBtn.textContent = 'Execute Check';
-      });
-
-      source.addEventListener('error', (e) => {
-        let msg = 'Stream Error';
-        if (e && e.data) {
-          try {
-            const parsed = JSON.parse(e.data);
-            if (parsed.error) msg = parsed.error;
-          } catch {}
+        try {
+          const res = await fetch('/api/stop-login', { method: 'POST' });
+          const data = await res.json();
+          if (data.state) applyState(data.state);
+        } catch {
+          isStopping = false;
+          setButtonAsStop(false);
         }
-        setBadge('err', msg);
-        source.close();
-        runBtn.disabled = false;
-        runBtn.textContent = 'Execute Check';
-      });
+        return;
+      }
+
+      // Agad magiging red "Stop" pagkapindot ng Execute Check
+      isRunning = true;
+      isStopping = false;
+      setButtonAsStop(false);
+
+      try {
+        const res = await fetch('/api/start-login', { method: 'POST' });
+        const data = await res.json();
+        if (data.state) {
+          applyState(data.state);
+        } else {
+          await syncStatus();
+        }
+      } catch {
+        isRunning = false;
+        setButtonAsExecute();
+      }
     });
+
+    syncStatus();
+    setInterval(syncStatus, 1000);
   </script>
 </body>
 </html>
