@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Login Check</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0d1117;
+      --surface-2: #11161f;
+      --border: #1e2633;
+      --text: #e6edf3;
+      --muted: #7d8590;
+      --neon: #22c55e;
+      --neon-dim: rgba(34, 197, 94, 0.12);
+      --neon-border: rgba(34, 197, 94, 0.38);
+      --fail: #ef4444;
+      --fail-dim: rgba(239, 68, 68, 0.14);
+      --fail-border: rgba(239, 68, 68, 0.36);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(34, 197, 94, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 197, 94, 0.03) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 12px;
+      text-align: center;
+    }
+
+    .stat.success {
+      background: var(--neon-dim);
+      border-color: var(--neon-border);
+    }
+
+    .stat.failed {
+      background: var(--fail-dim);
+      border-color: var(--fail-border);
+    }
+
+    .stat-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .stat.success .stat-title {
+      color: var(--neon);
+    }
+
+    .stat.failed .stat-title {
+      color: var(--fail);
+    }
+
+    .stat-value {
+      font-size: 3rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .stat.success .stat-value {
+      color: #4ade80;
+      text-shadow: 0 0 18px rgba(34, 197, 94, 0.28);
+    }
+
+    .stat.failed .stat-value {
+      color: #f87171;
+      text-shadow: 0 0 18px rgba(239, 68, 68, 0.25);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid var(--neon-border);
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: var(--neon);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .box-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .placeholder {
+      height: 196px;
+      max-height: 196px;
+      overflow-y: auto;
+      border: 1px dashed #283344;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface-2);
+      scrollbar-width: thin;
+      scrollbar-color: #2b384c transparent;
+    }
+
+    .placeholder::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .placeholder::-webkit-scrollbar-thumb {
+      background: #2b384c;
+      border-radius: 999px;
+    }
+
+    .placeholder-empty {
+      margin: auto;
+      font-size: 0.9rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .isolated-card {
+      flex-shrink: 0;
+      background: #090e14;
+      border: 1px solid var(--neon-border);
+      border-left: 3px solid #4ade80;
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .isolated-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: #4ade80;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .copy-btn {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid var(--neon-border);
+      color: #4ade80;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .copy-btn:hover {
+      background: rgba(34, 197, 94, 0.24);
+    }
+
+    .isolated-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      min-width: 0;
+    }
+
+    .field-tag {
+      display: block;
+      font-size: 0.64rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+
+    .field-val {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .field-val.pass {
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="panel">
+      <div class="stats">
+        <div class="stat success">
+          <div class="stat-title">Success</div>
+          <div id="successCount" class="stat-value">0</div>
+        </div>
+        <div class="stat failed">
+          <div class="stat-title">Failed</div>
+          <div id="failedCount" class="stat-value">0</div>
+        </div>
+      </div>
+      <button id="runBtn" class="btn" type="button">Execute Check</button>
+    </section>
+
+    <section class="panel" aria-label="Isolated Success Credentials">
+      <div class="box-label">Isolated Success Credentials</div>
+      <div id="credentialsPlaceholder" class="placeholder">
+        <div class="placeholder-empty">--</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const runBtn = document.getElementById('runBtn');
+    const successCountEl = document.getElementById('successCount');
+    const failedCountEl = document.getElementById('failedCount');
+    const credentialsPlaceholder = document.getElementById('credentialsPlaceholder');
+
+    function renderCredentials(items) {
+      credentialsPlaceholder.innerHTML = '';
+
+      if (!Array.isArray(items) || items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'placeholder-empty';
+        empty.textContent = '--';
+        credentialsPlaceholder.appendChild(empty);
+        return;
+      }
+
+      items.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'isolated-card';
+
+        const top = document.createElement('div');
+        top.className = 'isolated-top';
+
+        const tag = document.createElement('span');
+        tag.textContent = `Hit #${index + 1}`;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(`${item.username}:${item.password}`);
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => {
+              copyBtn.textContent = 'Copy';
+            }, 1100);
+          } catch {}
+        });
+
+        top.appendChild(tag);
+        top.appendChild(copyBtn);
+
+        const fields = document.createElement('div');
+        fields.className = 'isolated-fields';
+
+        const userBox = document.createElement('div');
+        userBox.className = 'field-box';
+        const userLabel = document.createElement('span');
+        userLabel.className = 'field-tag';
+        userLabel.textContent = 'Username';
+        const userVal = document.createElement('div');
+        userVal.className = 'field-val';
+        userVal.textContent = item.username;
+        userBox.appendChild(userLabel);
+        userBox.appendChild(userVal);
+
+        const passBox = document.createElement('div');
+        passBox.className = 'field-box';
+        const passLabel = document.createElement('span');
+        passLabel.className = 'field-tag';
+        passLabel.textContent = 'Password';
+        const passVal = document.createElement('div');
+        passVal.className = 'field-val pass';
+        passVal.textContent = item.password;
+        passBox.appendChild(passLabel);
+        passBox.appendChild(passVal);
+
+        fields.appendChild(userBox);
+        fields.appendChild(passBox);
+
+        card.appendChild(top);
+        card.appendChild(fields);
+        credentialsPlaceholder.appendChild(card);
+      });
+    }
+
+    runBtn.addEventListener('click', async () => {
+      runBtn.disabled = true;
+      runBtn.textContent = 'Running...';
+      successCountEl.textContent = '0';
+      failedCountEl.textContent = '0';
+      renderCredentials([]);
+
+      try {
+        const res = await fetch('/api/trigger-login', { method: 'POST' });
+        const data = await res.json();
+
+        successCountEl.textContent = String(Number(data.successCount) || 0);
+        failedCountEl.textContent = String(Number(data.failedCount) || 0);
+        renderCredentials(data.matchedList || []);
+      } catch {
+        successCountEl.textContent = '0';
+        failedCountEl.textContent = '0';
+        renderCredentials([]);
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = 'Execute Check';
+      }
+    });
+  </script>
+</body>
+</html>
