@@ -61,7 +61,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 12px;
     }
 
     .stat {
@@ -114,6 +114,28 @@
     .stat.failed .stat-value {
       color: #f87171;
       text-shadow: 0 0 18px rgba(239, 68, 68, 0.25);
+    }
+
+    .tracker-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .tracker-item strong {
+      color: var(--text);
+    }
+
+    .tracker-line strong {
+      color: #4ade80;
     }
 
     .btn {
@@ -281,6 +303,13 @@
           <div id="failedCount" class="stat-value">0</div>
         </div>
       </div>
+
+      <div class="tracker-bar" aria-label="Progress Tracker">
+        <span class="tracker-item tracker-line">Pass Line: <strong id="passLineVal">0 / 0</strong></span>
+        <span class="tracker-item">Batch: <strong id="batchVal">0 / 0</strong></span>
+        <span class="tracker-item">Status: <strong id="statusVal">Idle</strong></span>
+      </div>
+
       <button id="actionBtn" class="btn" type="button">Execute Check</button>
     </section>
 
@@ -296,6 +325,9 @@
     const actionBtn = document.getElementById('actionBtn');
     const successCountEl = document.getElementById('successCount');
     const failedCountEl = document.getElementById('failedCount');
+    const passLineValEl = document.getElementById('passLineVal');
+    const batchValEl = document.getElementById('batchVal');
+    const statusValEl = document.getElementById('statusVal');
     const credentialsPlaceholder = document.getElementById('credentialsPlaceholder');
 
     let isRunning = false;
@@ -404,6 +436,9 @@
 
       successCountEl.textContent = String(Number(data.totalSuccess ?? data.successCount) || 0);
       failedCountEl.textContent = String(Number(data.totalFailed ?? data.failedCount) || 0);
+      passLineValEl.textContent = `${Number(data.currentPasswordLine) || 0} / ${Number(data.totalPasswords) || 0}`;
+      batchValEl.textContent = `${Number(data.currentBatch) || 0} / ${Number(data.totalBatches) || 0}`;
+      statusValEl.textContent = data.statusText || (isRunning ? 'Running' : 'Idle');
       renderCredentials(data.matchedList || []);
 
       if (isRunning) {
@@ -439,7 +474,6 @@
         return;
       }
 
-      // Agad magiging red "Stop" pagkapindot ng Execute Check
       isRunning = true;
       isStopping = false;
       setButtonAsStop(false);
